@@ -8,6 +8,54 @@ def encode_image(uploaded_file):
     """Конвертирует загруженный файл в base64"""
     return base64.b64encode(uploaded_file.getvalue()).decode('utf-8')
 
+def validate_room_image(image_bytes: bytes) -> dict:
+    """Проверяет, является ли изображение фотографией помещения.
+    
+    Returns:
+        dict: {"is_room": bool, "reason": str}
+    """
+    try:
+        api_key = os.environ.get("GEMINI_API_KEY")
+        if not api_key:
+            raise Exception("GEMINI_API_KEY не найден")
+        
+        if not image_bytes:
+            raise Exception("Изображение не загружено")
+        
+        client = genai.Client(api_key=api_key)
+        
+        prompt = """Определи, является ли это изображение фотографией интерьера помещения.
+
+Ответь ТОЛЬКО валидным JSON объектом:
+{
+  "is_room": true или false,
+  "reason": "краткое объяснение на русском"
+}
+
+НЕ является помещением: животные, люди, пейзажи, еда, техника, абстракция.
+ЯВЛЯЕТСЯ помещением: комнаты, кухни, ванные, офисы, коридоры, любые внутренние пространства."""
+        
+        response = client.models.generate_content(
+            model="gemini-2.0-flash",
+            contents=[
+                types.Part.from_bytes(
+                    data=image_bytes,
+                    mime_type="image/jpeg",
+                ),
+                prompt
+            ],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                temperature=0.1,
+            )
+        )
+        
+        result = json.loads(response.text)
+        return result
+        
+    except Exception as e:
+        return {"is_room": True, "reason": f"Ошибка проверки: {str(e)}"}
+
 def call_gemini_vision(system_prompt: str, user_text: str, image_bytes: bytes) -> str:
     """Вызов Gemini Pro Vision для анализа изображения. Возвращает только поле 'analysis' из JSON-ответа."""
     try:

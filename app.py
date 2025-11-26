@@ -3,7 +3,7 @@ import base64
 from PIL import Image
 import io
 from prompts import SYSTEM_PROMPT_ANALYZER, SYSTEM_PROMPT_BANANA_ENGINEER, SYSTEM_PROMPT_REFINE_ENGINEER, SYSTEM_PROMPT_COLOR_SCHEME
-from utils import encode_image, call_gemini_vision, call_gemini_vision_markdown, call_gemini, generate_image, refine_design_with_vision, generate_design_project_pdf, create_before_after_comparison
+from utils import encode_image, call_gemini_vision, call_gemini_vision_markdown, call_gemini, generate_image, refine_design_with_vision, generate_design_project_pdf, create_before_after_comparison, validate_room_image
 import os
 import json
 from dotenv import load_dotenv
@@ -520,15 +520,26 @@ if analyze_button and has_image:
     st.session_state.purpose = purpose
     st.session_state.auto_save_enabled = True
     
-    with st.spinner("🔍 Анализирую помещение..."):
+    with st.spinner("🔍 Проверяю изображение..."):
         try:
-            analysis = call_gemini_vision(
-                SYSTEM_PROMPT_ANALYZER,
-                f"Тип помещения: {room_type}\nЦель использования: {purpose}",
-                st.session_state.uploaded_image_bytes
-            )
-            st.session_state.analysis = analysis
-            auto_save_project()
+            validation_result = validate_room_image(st.session_state.uploaded_image_bytes)
+            
+            is_room = validation_result.get('is_room', False)
+            reason = validation_result.get('reason', 'Не удалось определить')
+            
+            if not is_room:
+                st.error(f"⚠️ Это не фото помещения: {reason}")
+                st.warning("Пожалуйста, загрузите фотографию комнаты или другого внутреннего пространства для анализа и создания дизайн-проекта.")
+            else:
+                with st.spinner("🔍 Анализирую помещение..."):
+                    analysis = call_gemini_vision(
+                        SYSTEM_PROMPT_ANALYZER,
+                        f"Тип помещения: {room_type}\nЦель использования: {purpose}",
+                        st.session_state.uploaded_image_bytes
+                    )
+                    st.session_state.analysis = analysis
+                    auto_save_project()
+                    st.rerun()
         except Exception as e:
             st.error(f"Ошибка при анализе изображения: {str(e)}")
             st.error("Пожалуйста, попробуйте еще раз или проверьте ваш API ключ.")
