@@ -548,6 +548,10 @@ if st.session_state.analysis:
     if 'selected_color' not in st.session_state:
         default_color = "#CCCCCC" if st.session_state.get('theme') == 'light' else "#FFFFFF"
         st.session_state.selected_color = default_color
+    if 'secondary_color_main' not in st.session_state:
+        st.session_state.secondary_color_main = "#5B8A72"
+    if 'accent_color_main' not in st.session_state:
+        st.session_state.accent_color_main = "#D4A574"
     
     with col1:
         styles = st.multiselect(
@@ -560,8 +564,17 @@ if st.session_state.analysis:
         st.session_state.selected_styles = styles
     
     with col2:
-        main_color = st.color_picker("Основной цвет", st.session_state.selected_color, key="color_select")
-        st.session_state.selected_color = main_color
+        st.markdown("**Цветовая палитра**")
+        color_cols = st.columns(3)
+        with color_cols[0]:
+            main_color = st.color_picker("Основной", st.session_state.selected_color, key="color_select", help="Стены, крупные поверхности")
+            st.session_state.selected_color = main_color
+        with color_cols[1]:
+            secondary_color = st.color_picker("Дополнит. 1", st.session_state.secondary_color_main, key="secondary_color_select", help="Мебель, текстиль")
+            st.session_state.secondary_color_main = secondary_color
+        with color_cols[2]:
+            accent_color = st.color_picker("Дополнит. 2", st.session_state.accent_color_main, key="accent_color_select", help="Декор, аксессуары")
+            st.session_state.accent_color_main = accent_color
     
     additional_preferences = st.text_input(
         "Дополнительные пожелания (опционально)",
@@ -584,7 +597,10 @@ if st.session_state.analysis:
 Room type: {st.session_state.room_type}
 Purpose: {st.session_state.purpose}
 Styles: {', '.join(styles)}
-Accent color: {main_color}
+Color palette:
+- Primary color (walls, large surfaces): {main_color}
+- Secondary color (furniture, textiles): {secondary_color}
+- Accent color (decor, accessories): {accent_color}
 Additional preferences: {additional_preferences if additional_preferences else 'none'}
 
 Create the prompt now.""",
