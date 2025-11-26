@@ -2,7 +2,7 @@ import streamlit as st
 import base64
 from PIL import Image
 import io
-from prompts import SYSTEM_PROMPT_ANALYZER, SYSTEM_PROMPT_BANANA_ENGINEER, SYSTEM_PROMPT_REFINE_ENGINEER
+from prompts import SYSTEM_PROMPT_ANALYZER, SYSTEM_PROMPT_BANANA_ENGINEER, SYSTEM_PROMPT_REFINE_ENGINEER, SYSTEM_PROMPT_COLOR_SCHEME
 from utils import encode_image, call_gemini_vision, call_gemini_vision_markdown, call_gemini, generate_image, refine_design_with_vision, generate_design_project_pdf, create_before_after_comparison
 import os
 import json
@@ -683,6 +683,73 @@ if st.session_state.images:
                                 st.error(f"Ошибка при доработке дизайна: {str(e)}")
                     else:
                         st.warning("Опишите желаемые изменения")
+                
+                st.divider()
+                
+                with st.expander("🎨 Перекраска в цветовую схему", expanded=False):
+                    st.caption("Измените цветовую палитру дизайна, сохранив планировку и мебель")
+                    
+                    enable_recolor = st.checkbox(
+                        "Включить выбор цветовой схемы",
+                        key=f"enable_recolor_{idx}",
+                        value=False
+                    )
+                    
+                    if enable_recolor:
+                        col_colors = st.columns(3)
+                        with col_colors[0]:
+                            primary_color = st.color_picker(
+                                "Основной цвет",
+                                value="#E8D5B7",
+                                key=f"primary_color_{idx}",
+                                help="Для стен и крупных поверхностей"
+                            )
+                        with col_colors[1]:
+                            secondary_color = st.color_picker(
+                                "Дополнительный 1",
+                                value="#5B8A72",
+                                key=f"secondary_color_{idx}",
+                                help="Для мебели и текстиля"
+                            )
+                        with col_colors[2]:
+                            accent_color = st.color_picker(
+                                "Дополнительный 2",
+                                value="#D4A574",
+                                key=f"accent_color_{idx}",
+                                help="Для декора и аксессуаров"
+                            )
+                        
+                        if st.button("🎨 Применить цветовую схему", type="primary", key=f"apply_colors_{idx}", use_container_width=True):
+                            with st.spinner("🎨 Перекрашиваю дизайн в новую цветовую схему..."):
+                                try:
+                                    color_prompt = refine_design_with_vision(
+                                        img_data['url'],
+                                        img_data['prompt'],
+                                        f"""Перекрась дизайн в новую цветовую схему:
+- Основной цвет (стены, крупные поверхности): {primary_color}
+- Дополнительный цвет 1 (мебель, текстиль): {secondary_color}
+- Дополнительный цвет 2 (декор, аксессуары): {accent_color}
+
+Сохрани планировку, мебель и все архитектурные элементы без изменений. Измени ТОЛЬКО цвета.""",
+                                        SYSTEM_PROMPT_COLOR_SCHEME
+                                    )
+                                    
+                                    design_image_bytes = get_design_image_bytes(img_data['url'])
+                                    new_image_url = generate_image(design_image_bytes, color_prompt)
+                                    
+                                    st.session_state.images.append({
+                                        'url': new_image_url,
+                                        'prompt': color_prompt,
+                                        'iterations': img_data['iterations'] + 1
+                                    })
+                                    
+                                    auto_save_project()
+                                    st.success("✅ Новый вариант с цветовой схемой создан!")
+                                    st.rerun()
+                                except Exception as e:
+                                    st.error(f"Ошибка при перекраске: {str(e)}")
+                    else:
+                        st.info("Включите выбор цветовой схемы, чтобы настроить цвета")
                 
                 st.divider()
                 
