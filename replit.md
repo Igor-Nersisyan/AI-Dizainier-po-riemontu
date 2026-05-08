@@ -1,6 +1,6 @@
 # Overview
 
-This AI-powered interior design assistant, built with Streamlit, helps users analyze and reimagine their living spaces. It leverages Google Gemini 2.5 Pro for room analysis and Google Gemini 2.5 Flash Image for generating photorealistic design visualizations using image-to-image generation. The application provides professional design feedback, generates design variants, allows side-by-side comparison, offers material shopping lists, estimates renovation costs, and enables saving, loading, and exporting design packages as PDF reports.
+This AI-powered interior design assistant, built with Streamlit, helps users analyze and reimagine their living spaces. It leverages Google Gemini 2.5 Pro (via OpenRouter) for room analysis and Google Gemini 2.5 Flash Image (via OpenRouter) for generating photorealistic design visualizations using image-to-image generation. The application provides professional design feedback, generates design variants, allows side-by-side comparison, offers material shopping lists, estimates renovation costs, and enables saving, loading, and exporting design packages as PDF reports.
 
 # User Preferences
 
@@ -12,12 +12,12 @@ Preferred communication style: Simple, everyday language.
 The application uses Streamlit, chosen for rapid prototyping and built-in state management via `st.session_state`. A wide layout (`layout="wide"`) is used for side-by-side image comparison.
 
 ## AI Processing Pipeline
-The application uses Google Gemini exclusively for all AI operations:
-1.  **Analysis Stage** (Google Gemini 2.5 Pro): Analyzes uploaded room images and user input to provide structured design analysis. It processes both image data and text, returning a JSON-formatted analysis.
-2.  **Prompt Generation Stage** (Google Gemini 2.5 Pro): Creates detailed prompts for image generation based on room analysis, user style preferences, and design requirements.
-3.  **Image Generation Stage** (Google Gemini 2.5 Flash Image): Uses image-to-image generation to transform the uploaded room photo based on design prompts. The function accepts the original room image and a text prompt, converting both to the required format and sending them to the Gemini API. Generated images are returned as base64-encoded data URLs for display.
-4.  **Refinement Stage** (Google Gemini 2.5 Pro): Analyzes generated designs and creates improved prompts based on user feedback.
-5.  **Recommendations Stage** (Google Gemini 2.5 Pro): Generates detailed material recommendations and shopping lists based on the final design.
+The application uses Google Gemini models via OpenRouter for all AI operations:
+1.  **Analysis Stage** (`google/gemini-2.5-pro` via OpenRouter): Analyzes uploaded room images and user input to provide structured design analysis. It processes both image data and text, returning a JSON-formatted analysis.
+2.  **Prompt Generation Stage** (`google/gemini-2.5-pro` via OpenRouter): Creates detailed prompts for image generation based on room analysis, user style preferences, and design requirements.
+3.  **Image Generation Stage** (`google/gemini-2.5-flash-image` via OpenRouter): Uses image-to-image generation to transform the uploaded room photo based on design prompts. The request uses OpenRouter's `/api/v1/chat/completions` endpoint with `modalities: ["image", "text"]`. Generated images are returned as base64-encoded data URLs for display.
+4.  **Refinement Stage** (`google/gemini-2.5-pro` via OpenRouter): Analyzes generated designs and creates improved prompts based on user feedback.
+5.  **Recommendations Stage** (`google/gemini-2.5-pro` via OpenRouter): Generates detailed material recommendations and shopping lists based on the final design.
 
 ## State Management
 `st.session_state` is used for managing application state, storing analysis results, and maintaining data across user interactions to prevent redundant API calls.
@@ -66,20 +66,22 @@ PostgreSQL is used for project persistence, with tables for `projects` (project 
 
 ## Environment Configuration
 API authentication and database connection strings are managed via environment variables:
--   **GEMINI_API_KEY**: Google Gemini API key for all AI operations (analysis, prompt generation, image generation, refinement, recommendations).
+-   **OPENROUTER_API_KEY_UII**: OpenRouter API key for all AI operations (analysis, prompt generation, image generation, refinement, recommendations).
 -   **DATABASE_URL**: PostgreSQL connection string for project persistence.
 
 # Recent Changes
 
-## November 19, 2025 - Complete Migration to Google Gemini
-Completed full migration from OpenAI to Google Gemini for all AI operations:
-- **Removed OpenAI dependency**: Eliminated all OpenAI API calls and dependencies
-- **Unified AI pipeline**: All AI operations now use Google Gemini exclusively:
-  - Room analysis: Gemini 2.5 Pro
-  - Prompt generation: Gemini 2.5 Pro
-  - Image generation: Gemini 2.5 Flash Image (image-to-image)
-  - Design refinement: Gemini 2.5 Pro
-  - Recommendations & shopping lists: Gemini 2.5 Pro
-- **UI/UX improvement**: Removed default style selection ("Scandinavian"), now starts with empty selection for better user control
-- **Simplified environment**: Only GEMINI_API_KEY required, no OpenAI credentials needed
-- **Code cleanup**: Removed unused OpenAI functions and imports from utils.py and app.py
+## May 2026 - Migration to OpenRouter
+Migrated all AI calls from direct Google Gemini API to OpenRouter:
+- **OpenRouter as unified gateway**: All AI calls now go through `https://openrouter.ai/api/v1`
+- **Same models, new routing**: Same Google Gemini models, now called via OpenRouter:
+  - Room validation: `google/gemini-2.0-flash`
+  - Room analysis: `google/gemini-2.5-pro`
+  - Prompt generation: `google/gemini-2.5-pro`
+  - Image generation (image-to-image): `google/gemini-2.5-flash-image`
+  - Design refinement: `google/gemini-2.5-pro`
+  - Recommendations & shopping lists: `google/gemini-2.5-pro`
+- **OpenAI SDK for text calls**: Uses `openai` library with `base_url="https://openrouter.ai/api/v1"`
+- **Image generation via requests**: Uses `requests.post` to OpenRouter `/chat/completions` with `modalities: ["image","text"]`; images returned in `choices[0].message.images[]`
+- **New env var**: `OPENROUTER_API_KEY_UII` replaces `GEMINI_API_KEY`
+- **Removed google-genai dependency**: `utils.py` no longer imports `google.genai`
